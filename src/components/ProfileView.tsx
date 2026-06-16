@@ -18,7 +18,8 @@ import {
   Briefcase, 
   FileDown, 
   Sparkles,
-  Heart
+  Heart,
+  LogOut
 } from 'lucide-react';
 import { UserProfile, Goal } from '../types';
 import { ACHIEVEMENT_BADGES } from '../data';
@@ -32,6 +33,7 @@ interface ProfileViewProps {
   onDeleteGoal: (id: string) => void;
   onExportData: () => void;
   onImportData: (jsonData: string) => void;
+  onLogout?: () => void;
 }
 
 const AVATAR_SELECTIONS = ['🎓', '🧠', '🔬', '💻', '🔮', '📚', '🚀', '🎨', '🌟', '🍀'];
@@ -44,7 +46,8 @@ export default function ProfileView({
   onUpdateGoal,
   onDeleteGoal,
   onExportData,
-  onImportData
+  onImportData,
+  onLogout
 }: ProfileViewProps) {
   // Input fields
   const [name, setName] = useState(profile.name);
@@ -312,6 +315,19 @@ export default function ProfileView({
                 {isSaved ? <Check className="h-4 w-4 stroke-[3px]" /> : 'Update Academic Profile'}
               </button>
             </form>
+
+            {onLogout && (
+              <div className="pt-3 border-t border-zinc-100 dark:border-zinc-900">
+                <button
+                  type="button"
+                  onClick={onLogout}
+                  className="w-full py-2 border border-rose-200 dark:border-rose-955/20 hover:bg-rose-50 dark:hover:bg-rose-950/20 text-rose-600 dark:text-rose-400 font-bold text-xs rounded-xl transition flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                  <span>Secure Sign Out</span>
+                </button>
+              </div>
+            )}
           </div>
         </div>
 

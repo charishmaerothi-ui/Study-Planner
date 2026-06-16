@@ -23,7 +23,8 @@ import {
   Award,
   Plus,
   Trash2,
-  Brain
+  Brain,
+  LogOut
 } from 'lucide-react';
 
 import { 
@@ -57,11 +58,18 @@ import PomodoroTimerView from './components/PomodoroTimerView';
 import ProgressAnalyticsView from './components/ProgressAnalyticsView';
 import NotesView from './components/NotesView';
 import ProfileView from './components/ProfileView';
+import LoginView from './components/LoginView';
 
 export default function App() {
   // Navigation
   const [activeTab, setActiveTab] = useState('Dashboard');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  // Active User session (multi-user auth system support)
+  const [currentUser, setCurrentUser] = useState<{ email: string; name: string } | null>(() => {
+    const saved = localStorage.getItem('ssp_active_user');
+    return saved ? JSON.parse(saved) : null;
+  });
 
   // Theme support
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
@@ -69,85 +77,136 @@ export default function App() {
     return (saved as 'light' | 'dark') || 'light';
   });
 
-  // Central Database States
-  const [profile, setProfile] = useState<UserProfile>(() => {
-    const saved = localStorage.getItem('ssp_profile');
-    return saved ? JSON.parse(saved) : INITIAL_PROFILE;
-  });
+  // Helper to resolve partitioned unique local storage keys per user
+  const getUserKey = (base: string) => {
+    if (!currentUser) return `ssp_guest_${base}`;
+    return `ssp_${currentUser.email.replace(/[@.]/g, '_')}_${base}`;
+  };
 
-  const [subjects, setSubjects] = useState<Subject[]>(() => {
-    const saved = localStorage.getItem('ssp_subjects');
-    return saved ? JSON.parse(saved) : INITIAL_SUBJECTS;
-  });
-
-  const [tasks, setTasks] = useState<StudyTask[]>(() => {
-    const saved = localStorage.getItem('ssp_tasks');
-    return saved ? JSON.parse(saved) : INITIAL_TASKS;
-  });
-
-  const [schedule, setSchedule] = useState<ScheduleEvent[]>(() => {
-    const saved = localStorage.getItem('ssp_schedule');
-    return saved ? JSON.parse(saved) : INITIAL_SCHEDULE;
-  });
-
-  const [notes, setNotes] = useState<StudyNote[]>(() => {
-    const saved = localStorage.getItem('ssp_notes');
-    return saved ? JSON.parse(saved) : INITIAL_NOTES;
-  });
-
-  const [goals, setGoals] = useState<Goal[]>(() => {
-    const saved = localStorage.getItem('ssp_goals');
-    return saved ? JSON.parse(saved) : INITIAL_GOALS;
-  });
-
-  const [studyLogs, setStudyLogs] = useState<StudyLog[]>(() => {
-    const saved = localStorage.getItem('ssp_study_logs');
-    return saved ? JSON.parse(saved) : INITIAL_STUDY_LOGS;
-  });
-
-  const [notifications, setNotifications] = useState<NotificationItem[]>(() => {
-    const saved = localStorage.getItem('ssp_notifications');
-    return saved ? JSON.parse(saved) : INITIAL_NOTIFICATIONS;
-  });
+  // Central Database States (Initially loaded with placeholders, populated dynamically by the partition effect below)
+  const [profile, setProfile] = useState<UserProfile>(INITIAL_PROFILE);
+  const [subjects, setSubjects] = useState<Subject[]>(INITIAL_SUBJECTS);
+  const [tasks, setTasks] = useState<StudyTask[]>(INITIAL_TASKS);
+  const [schedule, setSchedule] = useState<ScheduleEvent[]>(INITIAL_SCHEDULE);
+  const [notes, setNotes] = useState<StudyNote[]>(INITIAL_NOTES);
+  const [goals, setGoals] = useState<Goal[]>(INITIAL_GOALS);
+  const [studyLogs, setStudyLogs] = useState<StudyLog[]>(INITIAL_STUDY_LOGS);
+  const [notifications, setNotifications] = useState<NotificationItem[]>(INITIAL_NOTIFICATIONS);
 
   // Global Interactive Search input state (seeks across all tasks, notes and schedules)
   const [globalSearch, setGlobalSearch] = useState('');
   const [showNotificationPanel, setShowNotificationPanel] = useState(false);
 
-  // Sync to local storage
+  // Partition Switcher & Initial Seeding Effect: fires automatically whenever logged-in user changes!
   useEffect(() => {
-    localStorage.setItem('ssp_profile', JSON.stringify(profile));
-  }, [profile]);
+    if (!currentUser) return;
+    const uKey = (base: string) => `ssp_${currentUser.email.replace(/[@.]/g, '_')}_${base}`;
+
+    // 1. Profile load
+    const savedProfile = localStorage.getItem(uKey('profile'));
+    if (savedProfile) {
+      setProfile(JSON.parse(savedProfile));
+    } else {
+      // Create user-specific academic profile with registration data input
+      const userSignUpDetailsJSON = localStorage.getItem(`ssp_auth_user_${currentUser.email}`);
+      if (userSignUpDetailsJSON) {
+        const details = JSON.parse(userSignUpDetailsJSON);
+        setProfile({
+          ...INITIAL_PROFILE,
+          name: details.name || currentUser.name,
+          email: currentUser.email,
+          major: details.major || INITIAL_PROFILE.major,
+          university: details.university || INITIAL_PROFILE.university
+        });
+      } else {
+        setProfile({
+          ...INITIAL_PROFILE,
+          name: currentUser.name,
+          email: currentUser.email
+        });
+      }
+    }
+
+    // 2. Tasks load
+    const savedTasks = localStorage.getItem(uKey('tasks'));
+    setTasks(savedTasks ? JSON.parse(savedTasks) : INITIAL_TASKS);
+
+    // 3. Subjects load
+    const savedSubjects = localStorage.getItem(uKey('subjects'));
+    setSubjects(savedSubjects ? JSON.parse(savedSubjects) : INITIAL_SUBJECTS);
+
+    // 4. Schedule load
+    const savedSchedule = localStorage.getItem(uKey('schedule'));
+    setSchedule(savedSchedule ? JSON.parse(savedSchedule) : INITIAL_SCHEDULE);
+
+    // 5. Notes load
+    const savedNotes = localStorage.getItem(uKey('notes'));
+    setNotes(savedNotes ? JSON.parse(savedNotes) : INITIAL_NOTES);
+
+    // 6. Goals load
+    const savedGoals = localStorage.getItem(uKey('goals'));
+    setGoals(savedGoals ? JSON.parse(savedGoals) : INITIAL_GOALS);
+
+    // 7. Study Logs load
+    const savedStudyLogs = localStorage.getItem(uKey('study_logs'));
+    setStudyLogs(savedStudyLogs ? JSON.parse(savedStudyLogs) : INITIAL_STUDY_LOGS);
+
+    // 8. Notifications load
+    const savedNotifications = localStorage.getItem(uKey('notifications'));
+    setNotifications(savedNotifications ? JSON.parse(savedNotifications) : INITIAL_NOTIFICATIONS);
+
+  }, [currentUser]);
+
+  // Sync state modifications to active user partitions
+  useEffect(() => {
+    if (currentUser) {
+      localStorage.setItem(getUserKey('profile'), JSON.stringify(profile));
+    }
+  }, [profile, currentUser]);
 
   useEffect(() => {
-    localStorage.setItem('ssp_subjects', JSON.stringify(subjects));
-  }, [subjects]);
+    if (currentUser) {
+      localStorage.setItem(getUserKey('subjects'), JSON.stringify(subjects));
+    }
+  }, [subjects, currentUser]);
 
   useEffect(() => {
-    localStorage.setItem('ssp_tasks', JSON.stringify(tasks));
-  }, [tasks]);
+    if (currentUser) {
+      localStorage.setItem(getUserKey('tasks'), JSON.stringify(tasks));
+    }
+  }, [tasks, currentUser]);
 
   useEffect(() => {
-    localStorage.setItem('ssp_schedule', JSON.stringify(schedule));
-  }, [schedule]);
+    if (currentUser) {
+      localStorage.setItem(getUserKey('schedule'), JSON.stringify(schedule));
+    }
+  }, [schedule, currentUser]);
 
   useEffect(() => {
-    localStorage.setItem('ssp_notes', JSON.stringify(notes));
-  }, [notes]);
+    if (currentUser) {
+      localStorage.setItem(getUserKey('notes'), JSON.stringify(notes));
+    }
+  }, [notes, currentUser]);
 
   useEffect(() => {
-    localStorage.setItem('ssp_goals', JSON.stringify(goals));
-  }, [goals]);
+    if (currentUser) {
+      localStorage.setItem(getUserKey('goals'), JSON.stringify(goals));
+    }
+  }, [goals, currentUser]);
 
   useEffect(() => {
-    localStorage.setItem('ssp_study_logs', JSON.stringify(studyLogs));
-  }, [studyLogs]);
+    if (currentUser) {
+      localStorage.setItem(getUserKey('study_logs'), JSON.stringify(studyLogs));
+    }
+  }, [studyLogs, currentUser]);
 
   useEffect(() => {
-    localStorage.setItem('ssp_notifications', JSON.stringify(notifications));
-  }, [notifications]);
+    if (currentUser) {
+      localStorage.setItem(getUserKey('notifications'), JSON.stringify(notifications));
+    }
+  }, [notifications, currentUser]);
 
-  // Sync Class Mode
+  // Sync Class Mode / Theme
   useEffect(() => {
     const root = window.document.documentElement;
     if (theme === 'dark') {
@@ -378,6 +437,34 @@ export default function App() {
     ...goals.filter(g => g.title.toLowerCase().includes(globalSearch.toLowerCase())).map(g => ({ origin: 'Milestone Goal', text: g.title, tab: 'Profile' }))
   ];
 
+  const handleLoginSuccess = (email: string, userName: string, major?: string, university?: string) => {
+    const userSession = { email, name: userName };
+    localStorage.setItem('ssp_active_user', JSON.stringify(userSession));
+    
+    // Seed/register login details securely in local storage cache
+    const credKey = `ssp_auth_user_${email.toLowerCase()}`;
+    if (!localStorage.getItem(credKey)) {
+      localStorage.setItem(credKey, JSON.stringify({
+        email: email.toLowerCase(),
+        name: userName,
+        major: major || 'Computer Science',
+        university: university || 'State University of Technology'
+      }));
+    }
+
+    setCurrentUser(userSession);
+  };
+
+  const handleLogout = () => {
+    localStorage.removeItem('ssp_active_user');
+    setCurrentUser(null);
+    setActiveTab('Dashboard');
+  };
+
+  if (!currentUser) {
+    return <LoginView onLoginSuccess={handleLoginSuccess} />;
+  }
+
   return (
     <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 flex flex-col md:flex-row font-sans transition-colors duration-300">
       
@@ -434,6 +521,14 @@ export default function App() {
               </button>
             );
           })}
+          
+          <button
+            onClick={handleLogout}
+            className="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-xs font-bold tracking-tight transition cursor-pointer text-rose-500 hover:bg-rose-50/50 dark:hover:bg-rose-950/10 mt-4 border-t border-dashed border-zinc-100 dark:border-zinc-900 pt-3"
+          >
+            <LogOut className="h-4.5 w-4.5 text-rose-400" />
+            <span>Sign Out</span>
+          </button>
         </div>
 
         {/* Small motivational sidebar banner */}
@@ -667,6 +762,7 @@ export default function App() {
               onDeleteGoal={handleDeleteGoal}
               onExportData={handleExportData}
               onImportData={handleImportData}
+              onLogout={handleLogout}
             />
           )}
         </section>
