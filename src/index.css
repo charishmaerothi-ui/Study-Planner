@@ -1,0 +1,56 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;650;800;900&family=JetBrains+Mono:wght@400;500;700&display=swap');
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  body {
+    @apply font-sans bg-zinc-50 text-zinc-900 transition-colors duration-300;
+  }
+  
+  html.dark body {
+    @apply bg-zinc-950 text-zinc-50;
+  }
+
+  /* Custom scrollbar adjustments */
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+}
+
+/* Custom scrollbar track/thumb styling */
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(99, 102, 241, 0.2);
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(99, 102, 241, 0.45);
+}
+
+/* Print CSS Media query to facilitate beautiful "Print report" requests */
+@media print {
+  body {
+    background: white !important;
+    color: black !important;
+  }
+  
+  /* Suppress side nav, alerts and buttons when printing */
+  nav, button, select, input[type="range"], .no-print {
+    display: none !important;
+  }
+  
+  /* Expand cards as full simple pages */
+  .print-expand {
+    width: 100% !important;
+    max-width: 100% !important;
+    border: none !important;
+    box-shadow: none !important;
+  }
+}

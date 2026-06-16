@@ -1,0 +1,6 @@
+{
+  "name": "Smart Study Planner",
+  "description": "A premium study organizer with interactive calendars, study streak tracking, Pomodoro focus timers, notes, goal tracking, and detailed productivity diagnostics.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
